@@ -1,4 +1,5 @@
-/* ===== Animated Pill Navigation ===== */
+
+/* ===== Pastel Scribble Loop Navigation ===== */
 
 .desktop-nav.pill-nav {
   position: relative;
@@ -6,40 +7,54 @@
   align-items: center;
   gap: 4px;
   padding: 5px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--card) 78%, transparent);
-  backdrop-filter: blur(20px) saturate(1.5);
-  box-shadow: 0 12px 30px rgba(0,0,0,.09);
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  backdrop-filter: none;
+  box-shadow: none;
   isolation: isolate;
 }
 
+/* Remove the old sliding pill */
 .pill-nav .nav-glide {
-  position: absolute;
-  z-index: -1;
-  top: 5px;
-  left: 5px;
-  height: calc(100% - 10px);
-  width: 0;
-  border-radius: 999px;
-  background: var(--ink);
-  opacity: 0;
-  pointer-events: none;
-  transition:
-    width .55s cubic-bezier(.22,1,.36,1),
-    transform .55s cubic-bezier(.22,1,.36,1),
-    opacity .2s ease;
+  display: none;
 }
 
+/* SVG scribble animation */
+.pill-nav .scribble-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.pill-nav .scribble-path {
+  fill: none;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0;
+  transition: stroke 0.3s ease, opacity 0.25s ease;
+  filter: drop-shadow(0 0 3px currentColor);
+}
+
+/* Navigation links */
 .pill-nav a {
   position: relative;
   z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   padding: 10px 13px;
   border-radius: 999px;
   color: var(--muted);
   font-size: .88rem;
   font-weight: 600;
   white-space: nowrap;
+  text-decoration: none;
   transition: color .3s ease, transform .3s ease;
 }
 
@@ -49,9 +64,18 @@
 }
 
 .pill-nav a.active {
-  color: var(--bg);
+  color: var(--ink);
 }
 
+/* Six pastel colours */
+.pill-nav .scribble-path.color-0 { stroke: #C5A7FF; }
+.pill-nav .scribble-path.color-1 { stroke: #91DCC2; }
+.pill-nav .scribble-path.color-2 { stroke: #FFB99F; }
+.pill-nav .scribble-path.color-3 { stroke: #91C9FF; }
+.pill-nav .scribble-path.color-4 { stroke: #F3A8CF; }
+.pill-nav .scribble-path.color-5 { stroke: #E9D17C; }
+
+/* Header actions */
 .header-actions {
   display: flex;
   align-items: center;
@@ -69,6 +93,7 @@
   font-size: 1.05rem;
 }
 
+/* Mobile menu button */
 .menu-toggle {
   display: none;
   width: 44px;
@@ -104,6 +129,7 @@
   transform: rotate(-45deg);
 }
 
+/* Mobile navigation */
 .mobile-nav {
   display: flex;
   visibility: hidden;
@@ -172,6 +198,7 @@
   color: var(--ink);
 }
 
+/* Reduced motion accessibility */
 @media (prefers-reduced-motion: reduce) {
   .pill-nav *,
   .mobile-nav,
@@ -180,4 +207,3 @@
     transition: none !important;
   }
 }
-
