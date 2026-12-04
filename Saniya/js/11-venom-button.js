@@ -142,7 +142,7 @@ void main(){
   /* ---------- tuning (the values from the original preset) ---------- */
   const A = {
     hover: 50, sense: 290, release: 215, shine: "#EDF0F7", rim: 100, glint: 100, shadow: 20,
-    gloveScale: 155, pressScale: 96, strandWidth: 100, pulse: 24, stretchThin: 50, gravity: 260,
+    gloveScale: 115, pressScale: 96, strandWidth: 100, pulse: 24, stretchThin: 50, gravity: 260,
     damping: 92, snapDamping: 86, sway: 14, dart: 28, lungeMs: 300, coil: 13, coilAngle: 468,
     mound: 100, recoil: 90, spikes: 100, skinInMs: 2000, skinOutMs: 700, lingerMs: 1700,
     fingerLift: 52, ghostDelayMs: 2500,
@@ -198,9 +198,9 @@ void main(){
     btn.textContent = label;
     Object.assign(btn.style, {
       position: "relative", zIndex: 20, height: size + "px", padding: `0 ${Math.round(size * 0.5625)}px`,
-      borderRadius: "9999px", border: "0", margin: "6px 0 0 6px",
+      borderRadius: "9999px", border: "0", margin: "14px 0 0 6px",
       fontFamily: "var(--font-head), -apple-system, 'Helvetica Neue', system-ui, sans-serif",
-      fontSize: "18px", fontWeight: "700", letterSpacing: "-0.02em", lineHeight: "1", whiteSpace: "nowrap",
+      fontSize: Math.round(size * 0.3) + "px", fontWeight: "700", letterSpacing: "-0.02em", lineHeight: "1", whiteSpace: "nowrap",
       transformOrigin: "50% 50%", background: "transparent", boxShadow: "none",
     });
     btn.style.setProperty("-webkit-tap-highlight-color", "transparent");
