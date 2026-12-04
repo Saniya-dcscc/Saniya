@@ -104,7 +104,7 @@ void main(){
   const SUIT = [0.784, 0.071, 0.11];      // #C8121C
   const SHINE = [0.929, 0.941, 0.969];    // #EDF0F7
   const PILL_WEB = [0.96, 0.96, 0.97];    // thread + cobwebs inside the red pill
-  const WEB_DARK_PAGE = [0.96, 0.96, 0.97];
+  const WEB_LIGHT_PAGE = [0, 0, 0];   // black web in light theme
   const WEB_LIGHT_PAGE = [0, 0, 0];
 
   const num = (v, fallback, lo, hi) => {
