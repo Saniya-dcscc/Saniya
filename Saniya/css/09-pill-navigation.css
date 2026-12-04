@@ -34,3 +34,19 @@
   background: transparent !important;
   box-shadow: none !important;
 }
+/* Fix navigation spacing */
+.desktop-nav.pill-nav {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 30px;
+  position: relative;
+}
+
+.desktop-nav.pill-nav a {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+  padding: 10px 2px;
+  flex-shrink: 0;
+}
