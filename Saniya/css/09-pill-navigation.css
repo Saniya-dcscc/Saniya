@@ -1,15 +1,20 @@
-/* ===== Clean Scribble Navigation Animation ===== */
+
+/* ===== Continuous Pastel Scribble Navigation ===== */
 
 .desktop-nav.pill-nav {
   position: relative;
   isolation: isolate;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 30px;
 }
 
 .desktop-nav .nav-glide {
   display: none !important;
 }
 
-.scribble-svg {
+.desktop-nav.pill-nav .scribble-svg {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -19,34 +24,22 @@
   z-index: 2;
 }
 
-.scribble-path {
+.desktop-nav.pill-nav .scribble-path {
   fill: none;
   stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
   filter: none;
-  transition: stroke 0.2s ease;
 }
 
 .desktop-nav.pill-nav a {
   position: relative;
   z-index: 3;
-  background: transparent !important;
-  box-shadow: none !important;
-}
-/* Fix navigation spacing */
-.desktop-nav.pill-nav {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 30px;
-  position: relative;
-}
-
-.desktop-nav.pill-nav a {
   display: inline-flex;
   align-items: center;
   white-space: nowrap;
-  padding: 10px 2px;
   flex-shrink: 0;
+  padding: 10px 2px;
+  background: transparent !important;
+  box-shadow: none !important;
 }
