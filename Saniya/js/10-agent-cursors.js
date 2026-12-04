@@ -64,12 +64,12 @@
     const tick = now => {
             const dt = Math.min(.05, (now - last) / 1000); last = now;
       if (jobs.length) lastBusy = now;
-      layer.classList.toggle('idle', now - lastBusy > 700);
+      layer.classList.toggle('idle', now - lastBusy > 0);
 
       const rects = jobs.map(j => j.el.getBoundingClientRect());   // read first, write after (one layout per frame)
       for (let i = jobs.length - 1; i >= 0; i--) {
         const j = jobs[i], r = rects[i], t = now - j.t0 - j.delay;
-        if (!j.el.isConnected || t >= Math.max(240, 120 + j.dur) + 220) { finish(j, i); continue; }
+        if (!j.el.isConnected || t >= Math.max(240, 120 + j.dur) + 60) { finish(j, i); continue; }
         if (t < 0) continue;
         const d = ease(clamp(t / 240, 0, 1));
         j.box.classList.add('on');
