@@ -1,6 +1,7 @@
 /* Venom button (WebGL goo CTA) — plain-JS port of the Originkit "Venom Button" component.
    Usage: <div data-venom data-label="Send me an email ↗" data-href="mailto:you@example.com"></div>
-   Optional attributes: data-height (stage px, default 420), data-size (button height px, default 64). */
+   Optional attributes: data-height (space under the button for the animation, px), data-size (button height px, default 64).
+   The goo and glove are drawn on canvases that cover the whole section, behind its text, so they are never clipped by a box. */
 (function () {
   "use strict";
 
@@ -183,15 +184,18 @@ void main(){
     const stage = document.createElement("div");
     Object.assign(stage.style, {
       position: "relative", display: "flex", alignItems: "flex-start", justifyContent: "flex-start",
-      width: "100%", height: stageH + "px", overflow: "hidden", touchAction: "pan-y", background: "transparent",
+      width: "100%", height: stageH + "px", touchAction: "pan-y",
     });
-    const mk = (z) => {
+    // the section the button lives in: the canvases cover all of it and sit behind its text
+    const sec = host.closest("section") || host.parentElement;
+    if (getComputedStyle(sec).position === "static") sec.style.position = "relative";
+    const mk = () => {
       const c = document.createElement("canvas");
       c.setAttribute("aria-hidden", "true");
-      Object.assign(c.style, { position: "absolute", inset: "0", width: "100%", height: "100%", pointerEvents: "none", zIndex: z });
+      Object.assign(c.style, { position: "absolute", left: "0", top: "0", width: "100%", height: "100%", pointerEvents: "none", zIndex: 0 });
       return c;
     };
-    const hc = mk(30), glc = mk(10);
+    const glc = mk(), hc = mk();
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "venom-pill";
@@ -207,8 +211,9 @@ void main(){
     btn.addEventListener("click", () => { if (href) window.location.href = href; });
     const st = document.createElement("style");
     st.textContent = ".venom-pill{outline:none}.venom-pill:focus-visible{outline:3px solid rgba(255,255,255,.35);outline-offset:5px}";
-    stage.append(st, hc, glc, btn);
+    stage.append(st, btn);
     host.replaceChildren(stage);
+    sec.prepend(glc, hc);
 
     let goo, shine, handFill, handLine, dark = null;
     const applyTheme = () => {
@@ -273,10 +278,12 @@ void main(){
 
     let pressed = false, press = 1, pressV = 0;
     const pill = { x: 0, y: 0, w: 0, h: 0, r: 0, ls: 0, P: 1 };
+    let secR = { left: 0, top: 0 };
     const measure = () => {
-      const bw = btn.offsetWidth, bh = btn.offsetHeight;
-      pill.w = bw * press; pill.h = bh * press;
-      pill.x = btn.offsetLeft + (bw - pill.w) / 2; pill.y = btn.offsetTop + (bh - pill.h) / 2;
+      const br = btn.getBoundingClientRect();
+      secR = sec.getBoundingClientRect();
+      pill.w = br.width; pill.h = br.height;
+      pill.x = br.left - secR.left; pill.y = br.top - secR.top;
       pill.r = pill.h / 2;
       pill.ls = Math.max(0, pill.w - pill.h);
       pill.P = 2 * pill.ls + 2 * Math.PI * pill.r || 1;
@@ -319,7 +326,7 @@ void main(){
     };
     const fit = () => {
       dpr = Math.min(2, window.devicePixelRatio || 1);
-      w = stage.offsetWidth; h = stage.offsetHeight;
+      w = sec.offsetWidth; h = sec.offsetHeight;
       hc.width = Math.max(1, Math.round(w * dpr)); hc.height = Math.max(1, Math.round(h * dpr));
       glc.width = Math.max(1, Math.round(w * dpr * glScale)); glc.height = Math.max(1, Math.round(h * dpr * glScale));
       gl.viewport(0, 0, glc.width, glc.height);
@@ -329,17 +336,13 @@ void main(){
 
     /* ---------- pointer ---------- */
     const touchOnly = !!(window.matchMedia && window.matchMedia("(hover: none) and (pointer: coarse)").matches);
-    const ptr = { x: -999, y: -999, inside: false, last: 0, touch: false, down: false, upAt: 0 };
+    // cx/cy: where the pointer is on the screen; x/y: the same point in the section (worked out every frame, so scrolling keeps it right)
+    const ptr = { cx: -999, cy: -999, x: -999, y: -999, over: false, inside: false, last: 0, touch: false, down: false, upAt: 0 };
     let touched = false;
     const place = (e) => {
-      let x, y;
-      if (e.target === btn) {
-        const k = pill.w / (btn.offsetWidth || 1);
-        x = pill.x + e.offsetX * k; y = pill.y + e.offsetY * k;
-      } else if (e.target === stage) { x = e.offsetX; y = e.offsetY; } else return;
-      ptr.x = x; ptr.y = y;
-      ptr.inside = ptr.x >= 0 && ptr.y >= 0 && ptr.x <= w && ptr.y <= h;
-      if (ptr.inside) { touched = true; ptr.last = performance.now(); }
+      if (e.pointerType === "touch" && !stage.contains(e.target)) return;   // a finger only counts on the button's own area
+      ptr.cx = e.clientX; ptr.cy = e.clientY; ptr.over = true;
+      touched = true; ptr.last = performance.now();
     };
     const onMove = (e) => {
       if (e.pointerType === "touch") { if (!ptr.down || !e.isPrimary) return; ptr.touch = true; } else ptr.touch = false;
@@ -347,19 +350,19 @@ void main(){
     };
     const onDown = (e) => {
       if (e.target === btn && !reduced) pressed = true;
-      if (e.pointerType !== "touch" || !e.isPrimary) return;
+      if (e.pointerType !== "touch" || !e.isPrimary || !stage.contains(e.target)) return;
       ptr.touch = true; ptr.down = true; place(e);
     };
     const onUp = (e) => {
       pressed = false;
       if (e.pointerType !== "touch" || !e.isPrimary || !ptr.down) return;
       ptr.down = false; ptr.upAt = performance.now();
-      if (e.type === "pointercancel") { ptr.inside = false; ptr.last = ptr.upAt; }
+      if (e.type === "pointercancel") { ptr.over = false; ptr.inside = false; ptr.last = ptr.upAt; }
     };
-    const onLeave = () => { if (!ptr.touch) ptr.inside = false; };
-    stage.addEventListener("pointermove", onMove, { passive: true });
-    stage.addEventListener("pointerdown", onDown, { passive: true });
-    stage.addEventListener("pointerleave", onLeave);
+    const onLeave = () => { if (!ptr.touch) { ptr.over = false; ptr.inside = false; } };
+    sec.addEventListener("pointermove", onMove, { passive: true });
+    sec.addEventListener("pointerdown", onDown, { passive: true });
+    sec.addEventListener("pointerleave", onLeave);
     window.addEventListener("pointerup", onUp, { passive: true });
     window.addEventListener("pointercancel", onUp, { passive: true });
     btn.addEventListener("keydown", (e) => { if ((e.key === " " || e.key === "Enter") && !reduced) pressed = true; });
@@ -382,9 +385,11 @@ void main(){
       const e = f * f * (3 - 2 * f);
       const cr = (a, b, c, d) => 0.5 * (2 * b + (-a + c) * e + (2 * a - 5 * b + 4 * c - d) * e * e + (-a + 3 * b - 3 * c + d) * e * e * e);
       // keep the whole glove inside the stage, or its edge is cut off and shows as a white sliver
-      const gw = Math.min(w - 58, 840), gh = Math.min(h - 62, 420);
+      const tr = stage.getBoundingClientRect();
+      const sw = tr.width, sh = tr.height, ox = tr.left - secR.left, oy = tr.top - secR.top;
+      const gw = Math.min(sw - 58, 840), gh = Math.min(sh - 62, 420);
       const k01 = (v) => Math.max(0, Math.min(1, v));
-      return { x: 22 + (w - 58 - gw) / 2 + k01(cr(p0[0], p1[0], p2[0], p3[0])) * gw, y: 4 + (h - 62 - gh) / 2 + k01(cr(p0[1], p1[1], p2[1], p3[1])) * gh };
+      return { x: ox + 22 + (sw - 58 - gw) / 2 + k01(cr(p0[0], p1[0], p2[0], p3[0])) * gw, y: oy + 4 + (sh - 62 - gh) / 2 + k01(cr(p0[1], p1[1], p2[1], p3[1])) * gh };
     };
 
     /* ---------- goo state ---------- */
@@ -472,14 +477,18 @@ void main(){
       const transform = press === 1 ? "" : `scale(${press})`;
       if (btn.style.transform !== transform) btn.style.transform = transform;
       measure();
+      ptr.x = ptr.cx - secR.left; ptr.y = ptr.cy - secR.top;
+      // the glove and goo wake up when the pointer is near the button, wherever it is in the section, text or not
+      const zx = Math.max(pill.x - ptr.x, 0, ptr.x - (pill.x + pill.w)), zy = Math.max(pill.y - ptr.y, 0, ptr.y - (pill.y + pill.h));
+      ptr.inside = ptr.over && Math.hypot(zx, zy) < num(A.sense, 290, 0, 2000) + 50;
       const time = (now - t0) / 1000;
 
-      if (ptr.touch && !ptr.down && ptr.inside && now - ptr.upAt > num(A.lingerMs, 1700, 0, 10000)) { ptr.inside = false; ptr.last = now; }
+      if (ptr.touch && !ptr.down && ptr.inside && now - ptr.upAt > num(A.lingerMs, 1700, 0, 10000)) { ptr.over = false; ptr.inside = false; ptr.last = now; }
       const ghost = !reduced && !ptr.down && (!touched || (!ptr.inside && now - ptr.last > num(A.ghostDelayMs, 2500, 0, 30000)));
       let present = ptr.inside;
       if (ghost) { hand = ghostAt(time); present = true; } else hand = { x: ptr.x, y: ptr.touch ? ptr.y - num(A.fingerLift, 52, 0, 200) : ptr.y };
-      const stageCursor = drawn && !ghost && present ? "none" : "";
-      if (stage.style.cursor !== stageCursor) stage.style.cursor = stageCursor;
+      const secCursor = drawn && !ghost && present ? "none" : "";
+      if (sec.style.cursor !== secCursor) sec.style.cursor = secCursor;
       const btnCursor = drawn ? "none" : "pointer";
       if (btn.style.cursor !== btnCursor) btn.style.cursor = btnCursor;
 
@@ -796,7 +805,7 @@ void main(){
       }).observe(stage);
     }
     const ro = new ResizeObserver(fit);
-    ro.observe(stage);
+    ro.observe(sec);
     ro.observe(btn);
     fit();
     raf = requestAnimationFrame(frame);
