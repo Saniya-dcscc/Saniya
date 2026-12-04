@@ -60,9 +60,11 @@
     }, { threshold: .15 });
     document.querySelectorAll(TEXT + ',' + BOX).forEach(el => { if (typed(el)) el.classList.add('ac-pend'); io.observe(el); });
 
-    let last = performance.now();
+    let last = performance.now(), lastBusy = 0;
     const tick = now => {
-      const dt = Math.min(.05, (now - last) / 1000); last = now;
+            const dt = Math.min(.05, (now - last) / 1000); last = now;
+      if (jobs.length) lastBusy = now;
+      layer.classList.toggle('idle', now - lastBusy > 700);
 
       const rects = jobs.map(j => j.el.getBoundingClientRect());   // read first, write after (one layout per frame)
       for (let i = jobs.length - 1; i >= 0; i--) {
