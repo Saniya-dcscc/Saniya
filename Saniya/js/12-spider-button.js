@@ -100,7 +100,7 @@ void main(){
 }`;
 
   /* ---------- helpers ---------- */
-  const SUIT = [0.784, 0.071, 0.11];      // #C8121C
+  const SUIT = [0.451, 0.008, 0.098];     // #730219
   const SHINE = [0.929, 0.941, 0.969];    // #EDF0F7
   const PILL_WEB = [0.96, 0.96, 0.97];    // thread + cobwebs inside the red pill
   const WEB_DARK_PAGE = [0.96, 0.96, 0.97];
