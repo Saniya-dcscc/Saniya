@@ -1,4 +1,3 @@
-
 /* Spider button (WebGL lacquer pill + web-shooting cursor) — plain-JS port of the Originkit "Spider Button".
    Usage: <div data-spider data-label="Let's talk ↗" data-href="#contact" data-size="40"></div>
    The red pill is drawn by a small WebGL canvas inside the host (so it stays under the header's blur).
@@ -104,7 +103,7 @@ void main(){
   const SUIT = [0.784, 0.071, 0.11];      // #C8121C
   const SHINE = [0.929, 0.941, 0.969];    // #EDF0F7
   const PILL_WEB = [0.96, 0.96, 0.97];    // thread + cobwebs inside the red pill
-  const WEB_LIGHT_PAGE = [0, 0, 0];   // black web in light theme
+  const WEB_DARK_PAGE = [0.96, 0.96, 0.97];
   const WEB_LIGHT_PAGE = [0, 0, 0];
 
   const num = (v, fallback, lo, hi) => {
@@ -128,11 +127,11 @@ void main(){
 
     const glc = document.createElement("canvas");
     glc.setAttribute("aria-hidden", "true");
-    Object.assign(glc.style, { position: "absolute", left: -PAD + "px", top: -PAD + "px", pointerEvents: "none", zIndex: "0" });
+    Object.assign(glc.style, { position: "absolute", left: -PAD + "px", top: -PAD + "px", maxWidth: "none", maxHeight: "none", pointerEvents: "none", zIndex: "0" });
 
     const hc = document.createElement("canvas");
     hc.setAttribute("aria-hidden", "true");
-    Object.assign(hc.style, { position: "fixed", left: "0", top: "0", pointerEvents: "none", zIndex: "200" });
+    Object.assign(hc.style, { position: "fixed", left: "0", top: "0", maxWidth: "none", maxHeight: "none", pointerEvents: "none", zIndex: "200" });
 
     const btn = document.createElement("button");
     btn.type = "button";
