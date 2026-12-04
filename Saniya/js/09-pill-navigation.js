@@ -1,4 +1,5 @@
-// ===== Clean Pastel Scribble Navigation =====
+
+// ===== Continuous Pastel Scribble Navigation =====
 
 (() => {
   const nav = document.querySelector(".desktop-nav.pill-nav");
@@ -8,168 +9,173 @@
   if (!links.length) return;
 
   const colors = [
-    "#C5A7FF", // Lavender
-    "#91DCC2", // Mint
-    "#FFB99F", // Peach
-    "#91C9FF", // Sky blue
-    "#F3A8CF", // Pink
-    "#E9D17C"  // Butter yellow
+    "#C5A7FF", // About - Lavender
+    "#91DCC2", // Skills - Mint
+    "#FFB99F", // Experience - Peach
+    "#91C9FF", // Projects - Sky
+    "#F3A8CF", // Journey - Pink
+    "#E9D17C"  // Contact - Butter
   ];
 
-  const svgNS = "http://www.w3.org/2000/svg";
+  const NS = "http://www.w3.org/2000/svg";
 
-  const oldSvg = nav.querySelector(".scribble-svg");
-  if (oldSvg) oldSvg.remove();
+  nav.querySelector(".scribble-svg")?.remove();
 
-  const svg = document.createElementNS(svgNS, "svg");
+  const svg = document.createElementNS(NS, "svg");
   svg.classList.add("scribble-svg");
-
-  const path = document.createElementNS(svgNS, "path");
-  path.classList.add("scribble-path");
-
-  svg.appendChild(path);
   nav.appendChild(svg);
 
-  let activeLink =
-    links.find(link => link.classList.contains("active")) || links[0];
+  let lastIndex = -1;
+  let previousPosition = null;
+  let animationFrame = null;
+  let resizeTimer = null;
 
-  let previousLink = null;
-  let animationFrame;
-
-  function getLinkPosition(link) {
+  function getPosition(link) {
     const navRect = nav.getBoundingClientRect();
     const rect = link.getBoundingClientRect();
 
+    const width = rect.width;
+    const height = rect.height;
+
     return {
-      left: rect.left - navRect.left,
-      right: rect.right - navRect.left,
-      centerX: rect.left - navRect.left + rect.width / 2,
-      centerY: rect.top - navRect.top + rect.height / 2,
-      width: rect.width
+      x: rect.left - navRect.left + width / 2,
+      y: rect.top - navRect.top + height / 2,
+      rx: width / 2 + 10,
+      ry: height / 2 + 7
     };
   }
 
-  function drawScribble(target, from = null) {
-    const pos = getLinkPosition(target);
+  // An intentionally imperfect, open hand-drawn loop.
+  // It starts at the upper-left and finishes at the lower-left,
+  // leaving a natural exit for the connecting stroke.
+  function makeLoop(p) {
+    const { x, y, rx, ry } = p;
 
-    const rx = pos.width / 2 + 11;
-    const ry = 18;
+    return `
+      C ${x - rx - 5} ${y - ry * 0.65},
+        ${x - rx * 0.45} ${y - ry - 3},
+        ${x + 2} ${y - ry}
 
-    const cx = pos.centerX;
-    const cy = pos.centerY;
+      C ${x + rx * 0.7} ${y - ry - 2},
+        ${x + rx + 5} ${y - ry * 0.4},
+        ${x + rx} ${y + 1}
 
-    const movingRight = !from || pos.centerX >= from.centerX;
+      C ${x + rx + 2} ${y + ry * 0.7},
+        ${x + rx * 0.4} ${y + ry + 3},
+        ${x - 2} ${y + ry}
 
-    const startX = movingRight ? cx - rx : cx + rx;
-    const startY = cy + 2;
+      C ${x - rx * 0.7} ${y + ry + 2},
+        ${x - rx - 4} ${y + ry * 0.5},
+        ${x - rx} ${y + 2}
+    `;
+  }
 
-    let d = "";
+  function drawNextLoop(target, from, index) {
+    const current = getPosition(target);
 
-    // Connect the previous item to the new item.
-    if (from) {
-      const sourceX = movingRight ? from.right + 9 : from.left - 9;
-      const sourceY = from.centerY;
+    const direction =
+      !from || current.x >= from.x ? 1 : -1;
 
-      const middleX = (sourceX + startX) / 2;
+    const startX = from
+      ? (direction > 0 ? from.x - from.rx : from.x + from.rx)
+      : current.x - current.rx;
 
-      d += `
-        M ${sourceX} ${sourceY}
-        C ${middleX} ${sourceY},
-          ${middleX} ${startY},
-          ${startX} ${startY}
+    const startY = from
+      ? from.y + 2
+      : current.y + 2;
+
+    const endX = direction > 0
+      ? current.x - current.rx
+      : current.x + current.rx;
+
+    const endY = current.y - current.ry + 1;
+
+    let d;
+
+    if (!from) {
+      // First loop.
+      d = `
+        M ${current.x - current.rx} ${current.y + 2}
+        ${makeLoop(current)}
       `;
     } else {
-      d += `M ${startX} ${startY}`;
-    }
+      // Connector from the previous loop to the next word.
+      const controlX = (startX + endX) / 2;
 
-    // Thin, hand-drawn oval around the label.
-    if (movingRight) {
-      d += `
-        C ${cx - rx} ${cy - ry * 1.15},
-          ${cx - rx * 0.55} ${cy - ry},
-          ${cx} ${cy - ry}
+      d = `
+        M ${startX} ${startY}
 
-        C ${cx + rx * 0.8} ${cy - ry},
-          ${cx + rx} ${cy - ry * 0.45},
-          ${cx + rx} ${cy}
+        C ${controlX} ${startY},
+          ${controlX} ${endY},
+          ${endX} ${endY}
 
-        C ${cx + rx} ${cy + ry * 0.75},
-          ${cx + rx * 0.35} ${cy + ry},
-          ${cx} ${cy + ry}
-
-        C ${cx - rx * 0.8} ${cy + ry},
-          ${cx - rx} ${cy + ry * 0.55},
-          ${startX} ${startY}
-      `;
-    } else {
-      d += `
-        C ${cx + rx} ${cy - ry * 1.15},
-          ${cx + rx * 0.55} ${cy - ry},
-          ${cx} ${cy - ry}
-
-        C ${cx - rx * 0.8} ${cy - ry},
-          ${cx - rx} ${cy - ry * 0.45},
-          ${cx - rx} ${cy}
-
-        C ${cx - rx} ${cy + ry * 0.75},
-          ${cx - rx * 0.35} ${cy + ry},
-          ${cx} ${cy + ry}
-
-        C ${cx + rx * 0.8} ${cy + ry},
-          ${cx + rx} ${cy + ry * 0.55},
-          ${startX} ${startY}
+        ${makeLoop(current)}
       `;
     }
 
-    path.style.stroke = colors[links.indexOf(target) % colors.length];
+    const path = document.createElementNS(NS, "path");
+    path.classList.add("scribble-path");
     path.setAttribute("d", d.trim());
+    path.style.stroke = colors[index % colors.length];
 
+    svg.appendChild(path);
+
+    // Animate only the newly added section.
+    // Earlier loops remain visible.
     const length = path.getTotalLength();
 
-    cancelAnimationFrame(animationFrame);
-
-    path.style.transition = "none";
-    path.style.strokeDasharray = length;
-    path.style.strokeDashoffset = length;
+    path.style.strokeDasharray = `${length}`;
+    path.style.strokeDashoffset = `${length}`;
 
     path.getBoundingClientRect();
 
-    animationFrame = requestAnimationFrame(() => {
-      path.style.transition = "stroke-dashoffset 550ms ease-in-out";
+    requestAnimationFrame(() => {
+      path.style.transition =
+        "stroke-dashoffset 700ms cubic-bezier(.45, 0, .2, 1)";
+
       path.style.strokeDashoffset = "0";
     });
+
+    return current;
   }
 
-  function getPosition(link) {
-    return getLinkPosition(link);
-  }
-
-  links.forEach(link => {
-    link.addEventListener("mouseenter", () => {
-      const from = previousLink ? getPosition(previousLink) : null;
-
-      drawScribble(link, from);
-      previousLink = link;
-    });
-
-    link.addEventListener("click", () => {
-      activeLink = link;
-    });
-  });
-
-  nav.addEventListener("mouseleave", () => {
-    previousLink = null;
-    drawScribble(activeLink);
-  });
-
-  function resizeScribble() {
-    if (!nav.matches(":hover")) {
-      drawScribble(activeLink);
+  function resetSequence() {
+    if (animationFrame) {
+      cancelAnimationFrame(animationFrame);
     }
+
+    svg.replaceChildren();
+    previousPosition = null;
+    lastIndex = -1;
   }
 
-  window.addEventListener("resize", resizeScribble);
+  links.forEach((link, index) => {
+    link.addEventListener("mouseenter", () => {
+      if (index === lastIndex) return;
 
-  // Initial active item
-  drawScribble(activeLink);
+      // Going backwards starts a fresh sequence.
+      if (lastIndex !== -1 && index < lastIndex) {
+        resetSequence();
+      }
+
+      previousPosition = drawNextLoop(
+        link,
+        previousPosition,
+        index
+      );
+
+      lastIndex = index;
+    });
+  });
+
+  // Clear the drawing when the pointer leaves the navigation.
+  nav.addEventListener("mouseleave", () => {
+    resetSequence();
+  });
+
+  // Recalculate after resizing.
+  window.addEventListener("resize", () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(resetSequence, 150);
+  });
 })();
