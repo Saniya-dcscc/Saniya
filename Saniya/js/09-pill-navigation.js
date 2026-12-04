@@ -1,5 +1,4 @@
-
-// ===== Continuous Pastel Scribble Navigation =====
+// ===== Continuous Pastel Scribble Navigation (hand-drawn trail) =====
 
 (() => {
   const nav = document.querySelector(".desktop-nav.pill-nav");
@@ -18,6 +17,9 @@
   ];
 
   const NS = "http://www.w3.org/2000/svg";
+  const DRAW_MS = 650;     // pen speed: connector + loop
+  const ERASE_MS = 700;    // how fast old strokes vanish behind the pen
+  const CLEAR_AFTER = 1200; // wipe the trail this long after the pointer leaves the nav
 
   nav.querySelector(".scribble-svg")?.remove();
 
@@ -26,156 +28,137 @@
   nav.appendChild(svg);
 
   let lastIndex = -1;
-  let previousPosition = null;
-  let animationFrame = null;
+  let prev = null;
+  let idleTimer = null;
   let resizeTimer = null;
 
-  function getPosition(link) {
+  const ease = t => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
+
+  // Runs fn(0..1) over ms. A new tween on the same path + key (a = tail, b = head) replaces the old one.
+  function tween(p, key, ms, delay, fn, done) {
+    const id = (p["_" + key] = {});
+    const t0 = performance.now() + delay;
+    const step = now => {
+      if (p["_" + key] !== id) return;
+      const t = Math.min(1, Math.max(0, (now - t0) / ms));
+      fn(ease(t));
+      if (t < 1) requestAnimationFrame(step);
+      else if (done) done();
+    };
+    requestAnimationFrame(step);
+  }
+
+  // Show only the stretch of the stroke between the tail (p.a) and the head (p.b).
+  function paint(p) {
+    const visible = p.b - p.a;
+    p.style.strokeDasharray = `${Math.max(visible, 0)} ${p.len * 2}`;
+    p.style.strokeDashoffset = -p.a;
+    p.style.opacity = visible > 0.5 ? 1 : 0;
+  }
+
+  function erase(p, to, ms, delay, done) {
+    const from = p.a;
+    tween(p, "a", ms, delay, t => {
+      p.a = from + (to - from) * t;
+      paint(p);
+    }, done);
+  }
+
+  // Loop size comes from the font size, like the reference: wide and generous, sitting a little low.
+  function shape(link) {
     const navRect = nav.getBoundingClientRect();
     const rect = link.getBoundingClientRect();
+    const fs = parseFloat(getComputedStyle(link).fontSize);
 
-    const width = rect.width;
-    const height = rect.height;
+    const x = rect.left - navRect.left + rect.width / 2;
+    const y = rect.top - navRect.top + rect.height / 2 + fs * 0.3;
+    const rx = rect.width / 2 + fs * 1.2;
+    const ry = fs * 1.1;
 
     return {
-      x: rect.left - navRect.left + width / 2,
-      y: rect.top - navRect.top + height / 2,
-      rx: width / 2 + 10,
-      ry: height / 2 + 7
+      x, y, rx, ry,
+      sx: x - rx * 0.92, sy: y + ry * 0.1,   // loop starts: lower left
+      ex: x - rx * 0.7,  ey: y - ry * 0.88   // loop ends: upper left, crossing its own start
     };
   }
 
-  // An intentionally imperfect, open hand-drawn loop.
-  // It starts at the upper-left and finishes at the lower-left,
-  // leaving a natural exit for the connecting stroke.
-  function makeLoop(p) {
-    const { x, y, rx, ry } = p;
-
+  // One imperfect, overlapping hand-drawn loop (clockwise).
+  function loop({ x, y, rx, ry }) {
     return `
-      C ${x - rx - 5} ${y - ry * 0.65},
-        ${x - rx * 0.45} ${y - ry - 3},
-        ${x + 2} ${y - ry}
-
-      C ${x + rx * 0.7} ${y - ry - 2},
-        ${x + rx + 5} ${y - ry * 0.4},
-        ${x + rx} ${y + 1}
-
-      C ${x + rx + 2} ${y + ry * 0.7},
-        ${x + rx * 0.4} ${y + ry + 3},
-        ${x - 2} ${y + ry}
-
-      C ${x - rx * 0.7} ${y + ry + 2},
-        ${x - rx - 4} ${y + ry * 0.5},
-        ${x - rx} ${y + 2}
+      C ${x - rx * 1.02} ${y - ry * 0.6}, ${x - rx * 0.5} ${y - ry * 1.05}, ${x + rx * 0.02} ${y - ry}
+      C ${x + rx * 0.6} ${y - ry * 0.96}, ${x + rx * 1.04} ${y - ry * 0.5}, ${x + rx} ${y + ry * 0.05}
+      C ${x + rx * 0.98} ${y + ry * 0.7}, ${x + rx * 0.5} ${y + ry * 1.05}, ${x - rx * 0.05} ${y + ry}
+      C ${x - rx * 0.7} ${y + ry * 0.95}, ${x - rx * 1.06} ${y + ry * 0.45}, ${x - rx} ${y - ry * 0.1}
+      C ${x - rx * 0.98} ${y - ry * 0.45}, ${x - rx * 0.9} ${y - ry * 0.75}, ${x - rx * 0.7} ${y - ry * 0.88}
     `;
   }
 
-  function drawNextLoop(target, from, index) {
-    const current = getPosition(target);
+  function drawNext(link, index) {
+    const s = shape(link);
+    let d, conn = 0;
 
-    const direction =
-      !from || current.x >= from.x ? 1 : -1;
-
-    const startX = from
-      ? (direction > 0 ? from.x - from.rx : from.x + from.rx)
-      : current.x - current.rx;
-
-    const startY = from
-      ? from.y + 2
-      : current.y + 2;
-
-    const endX = direction > 0
-      ? current.x - current.rx
-      : current.x + current.rx;
-
-    const endY = current.y - current.ry + 1;
-
-    let d;
-
-    if (!from) {
-      // First loop.
-      d = `
-        M ${current.x - current.rx} ${current.y + 2}
-        ${makeLoop(current)}
-      `;
+    if (prev) {
+      // The pen leaves the last loop and swoops across to the next word.
+      const dx = (s.sx - prev.ex) * 0.3;
+      d = `M ${prev.ex} ${prev.ey}
+           C ${prev.ex + dx} ${prev.ey + s.ry * 0.9}, ${s.sx - dx} ${s.sy - s.ry * 0.7}, ${s.sx} ${s.sy}
+           ${loop(s)}`;
+      conn = Math.hypot(s.sx - prev.ex, s.sy - prev.ey) * 1.1;
     } else {
-      // Connector from the previous loop to the next word.
-      const controlX = (startX + endX) / 2;
-
-      d = `
-        M ${startX} ${startY}
-
-        C ${controlX} ${startY},
-          ${controlX} ${endY},
-          ${endX} ${endY}
-
-        ${makeLoop(current)}
-      `;
+      d = `M ${s.sx} ${s.sy} ${loop(s)}`;
     }
+
+    // Older strokes erase from their tail while the new one is drawn.
+    [...svg.children].forEach(old => erase(old, old.len, ERASE_MS, 120, () => old.remove()));
 
     const path = document.createElementNS(NS, "path");
     path.classList.add("scribble-path");
-    path.setAttribute("d", d.trim());
+    path.setAttribute("d", d.replace(/\s+/g, " ").trim());
     path.style.stroke = colors[index % colors.length];
-
     svg.appendChild(path);
 
-    // Animate only the newly added section.
-    // Earlier loops remain visible.
-    const length = path.getTotalLength();
+    path.len = path.getTotalLength();
+    path.a = 0;
+    path.b = 0;
+    paint(path);
 
-    path.style.strokeDasharray = `${length}`;
-    path.style.strokeDashoffset = `${length}`;
-
-    path.getBoundingClientRect();
-
-    requestAnimationFrame(() => {
-      path.style.transition =
-        "stroke-dashoffset 700ms cubic-bezier(.45, 0, .2, 1)";
-
-      path.style.strokeDashoffset = "0";
+    tween(path, "b", DRAW_MS, 0, t => {
+      path.b = path.len * t;
+      paint(path);
     });
 
-    return current;
+    // Once drawn, the long connector fades back so only the loop (and a short tail) stays.
+    if (conn) erase(path, conn * 0.8, 500, DRAW_MS + 250);
+
+    return s;
   }
 
-  function resetSequence() {
-    if (animationFrame) {
-      cancelAnimationFrame(animationFrame);
-    }
-
-    svg.replaceChildren();
-    previousPosition = null;
+  function clearTrail() {
+    [...svg.children].forEach(p => erase(p, p.len, ERASE_MS, 0, () => p.remove()));
+    prev = null;
     lastIndex = -1;
   }
 
   links.forEach((link, index) => {
     link.addEventListener("mouseenter", () => {
+      clearTimeout(idleTimer);
       if (index === lastIndex) return;
-
-      // Going backwards starts a fresh sequence.
-      if (lastIndex !== -1 && index < lastIndex) {
-        resetSequence();
-      }
-
-      previousPosition = drawNextLoop(
-        link,
-        previousPosition,
-        index
-      );
-
+      prev = drawNext(link, index);
       lastIndex = index;
     });
   });
 
-  // Clear the drawing when the pointer leaves the navigation.
+  nav.addEventListener("mouseenter", () => clearTimeout(idleTimer));
   nav.addEventListener("mouseleave", () => {
-    resetSequence();
+    idleTimer = setTimeout(clearTrail, CLEAR_AFTER);
   });
 
-  // Recalculate after resizing.
   window.addEventListener("resize", () => {
     clearTimeout(resizeTimer);
-    resizeTimer = setTimeout(resetSequence, 150);
+    resizeTimer = setTimeout(() => {
+      svg.replaceChildren();
+      prev = null;
+      lastIndex = -1;
+    }, 150);
   });
 })();
