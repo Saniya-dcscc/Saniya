@@ -167,7 +167,7 @@ void main(){
     const n = typeof v === "number" && Number.isFinite(v) ? v : fallback;
     return Math.max(lo, Math.min(hi, n));
   };
-   // light theme: black goo, white glove. dark theme (body.dark): white goo, dark glove.
+  // light theme: black goo, white glove. dark theme (body.dark): white goo, dark glove.
   const THEMES = {
     light: { goo: parseRgb("#020203"), shine: parseRgb(A.shine), text: "#FFFFFF", textShadow: "0 1px 0 rgba(0,0,0,.75), 0 -0.5px 0 rgba(255,255,255,.25)", handFill: "#ffffff", handLine: "#0b0b0b" },
     dark: { goo: [0.8, 0.81, 0.85], shine: [0.2, 0.2, 0.2], text: "#0b0b0b", textShadow: "0 1px 0 rgba(255,255,255,.6)", handFill: "#161616", handLine: "#f2f2f2" },
@@ -182,7 +182,7 @@ void main(){
     /* ---------- DOM ---------- */
     const stage = document.createElement("div");
     Object.assign(stage.style, {
-      position: "relative", display: "flex", alignItems: "center", justifyContent: "center",
+      position: "relative", display: "flex", alignItems: "flex-start", justifyContent: "flex-start",
       width: "100%", height: stageH + "px", overflow: "hidden", touchAction: "pan-y", background: "transparent",
     });
     const mk = (z) => {
@@ -198,7 +198,7 @@ void main(){
     btn.textContent = label;
     Object.assign(btn.style, {
       position: "relative", zIndex: 20, height: size + "px", padding: `0 ${Math.round(size * 0.5625)}px`,
-      borderRadius: "9999px", border: "0", margin: "0",
+      borderRadius: "9999px", border: "0", margin: "6px 0 0 6px",
       fontFamily: "var(--font-head), -apple-system, 'Helvetica Neue', system-ui, sans-serif",
       fontSize: "18px", fontWeight: "700", letterSpacing: "-0.02em", lineHeight: "1", whiteSpace: "nowrap",
       transformOrigin: "50% 50%", background: "transparent", boxShadow: "none",
@@ -210,7 +210,7 @@ void main(){
     stage.append(st, hc, glc, btn);
     host.replaceChildren(stage);
 
-        let goo, shine, handFill, handLine, dark = null;
+    let goo, shine, handFill, handLine, dark = null;
     const applyTheme = () => {
       const isDark = document.body.classList.contains("dark");
       if (isDark === dark) return;
@@ -381,8 +381,10 @@ void main(){
       const p0 = p(i - 1), p1 = p(i), p2 = p(i + 1), p3 = p(i + 2);
       const e = f * f * (3 - 2 * f);
       const cr = (a, b, c, d) => 0.5 * (2 * b + (-a + c) * e + (2 * a - 5 * b + 4 * c - d) * e * e + (-a + 3 * b - 3 * c + d) * e * e * e);
-      const gw = Math.min(w, 840), gh = Math.min(h, 420);
-      return { x: (w - gw) / 2 + cr(p0[0], p1[0], p2[0], p3[0]) * gw, y: (h - gh) / 2 + cr(p0[1], p1[1], p2[1], p3[1]) * gh };
+      // keep the whole glove inside the stage, or its edge is cut off and shows as a white sliver
+      const gw = Math.min(w - 58, 840), gh = Math.min(h - 62, 420);
+      const k01 = (v) => Math.max(0, Math.min(1, v));
+      return { x: 22 + (w - 58 - gw) / 2 + k01(cr(p0[0], p1[0], p2[0], p3[0])) * gw, y: 4 + (h - 62 - gh) / 2 + k01(cr(p0[1], p1[1], p2[1], p3[1])) * gh };
     };
 
     /* ---------- goo state ---------- */
@@ -453,8 +455,8 @@ void main(){
       const frameMs = prev < 0 ? 16 : now - prev;
       prev = now;
       if (t0 < 0) t0 = now;
-      if (!w || !h) return;   
-       applyTheme();
+      if (!w || !h) return;
+      applyTheme();
       sc = num(A.gloveScale, 155, 50, 400) / 100;
       const hk = num(A.hover, 50, 0, 100) / 50;
       const thinK = num(A.stretchThin, 50, 0, 90) / 100;
