@@ -147,7 +147,7 @@ void main(){
     mound: 100, recoil: 90, spikes: 100, skinInMs: 2000, skinOutMs: 700, lingerMs: 1700,
     fingerLift: 52, ghostDelayMs: 2500,
   };
-  const CFG = { gooColor: "#020203", textColor: "#FFFFFF", strands: 7, reach: 140 };
+  const CFG = { strands: 7, reach: 140 };
 
   /* ---------- helpers ---------- */
   function parseRgb(raw) {
@@ -167,8 +167,11 @@ void main(){
     const n = typeof v === "number" && Number.isFinite(v) ? v : fallback;
     return Math.max(lo, Math.min(hi, n));
   };
-  const GOO = parseRgb(CFG.gooColor) || [0.008, 0.008, 0.01];
-  const SHINE = parseRgb(A.shine) || [0.93, 0.94, 0.97];
+   // light theme: black goo, white glove. dark theme (body.dark): white goo, dark glove.
+  const THEMES = {
+    light: { goo: parseRgb("#020203"), shine: parseRgb(A.shine), text: "#FFFFFF", textShadow: "0 1px 0 rgba(0,0,0,.75), 0 -0.5px 0 rgba(255,255,255,.25)", handFill: "#ffffff", handLine: "#0b0b0b" },
+    dark: { goo: [0.8, 0.81, 0.85], shine: [0.2, 0.2, 0.2], text: "#0b0b0b", textShadow: "0 1px 0 rgba(255,255,255,.6)", handFill: "#161616", handLine: "#f2f2f2" },
+  };
 
   function mount(host) {
     const label = host.dataset.label || "Send me an email ↗";
@@ -195,11 +198,10 @@ void main(){
     btn.textContent = label;
     Object.assign(btn.style, {
       position: "relative", zIndex: 20, height: size + "px", padding: `0 ${Math.round(size * 0.5625)}px`,
-      borderRadius: "9999px", border: "0", margin: "0", color: CFG.textColor,
+      borderRadius: "9999px", border: "0", margin: "0",
       fontFamily: "var(--font-head), -apple-system, 'Helvetica Neue', system-ui, sans-serif",
       fontSize: "18px", fontWeight: "700", letterSpacing: "-0.02em", lineHeight: "1", whiteSpace: "nowrap",
       transformOrigin: "50% 50%", background: "transparent", boxShadow: "none",
-      textShadow: "0 1px 0 rgba(0,0,0,.75), 0 -0.5px 0 rgba(255,255,255,.25)",
     });
     btn.style.setProperty("-webkit-tap-highlight-color", "transparent");
     btn.addEventListener("click", () => { if (href) window.location.href = href; });
@@ -208,7 +210,17 @@ void main(){
     stage.append(st, hc, glc, btn);
     host.replaceChildren(stage);
 
-    const goo = GOO, shine = SHINE;
+        let goo, shine, handFill, handLine, dark = null;
+    const applyTheme = () => {
+      const isDark = document.body.classList.contains("dark");
+      if (isDark === dark) return;
+      dark = isDark;
+      const T = THEMES[isDark ? "dark" : "light"];
+      goo = T.goo; shine = T.shine; handFill = T.handFill; handLine = T.handLine;
+      btn.style.color = T.text;
+      btn.style.textShadow = T.textShadow;
+    };
+    applyTheme();
     const setFallback = () => {
       btn.style.background = `linear-gradient(180deg,${cssRgb(mixRgb(goo, [1, 1, 1], 0.1))} 0%,${cssRgb(goo)} 42%,${cssRgb(mixRgb(goo, [0, 0, 0], 0.7))} 100%)`;
       btn.style.boxShadow = "inset 0 1px 0 rgba(255,255,255,.14), inset 0 -1.5px 0 rgba(255,255,255,.22), 0 18px 28px -14px rgba(0,0,0,.55)";
@@ -441,7 +453,8 @@ void main(){
       const frameMs = prev < 0 ? 16 : now - prev;
       prev = now;
       if (t0 < 0) t0 = now;
-      if (!w || !h) return;
+      if (!w || !h) return;   
+       applyTheme();
       sc = num(A.gloveScale, 155, 50, 400) / 100;
       const hk = num(A.hover, 50, 0, 100) / 50;
       const thinK = num(A.stretchThin, 50, 0, 90) / 100;
@@ -633,7 +646,7 @@ void main(){
           glScale *= 0.75; slow = 16; slowN = 0; fit();
         }
       }
-      const glKey = still ? [w, h, glScale, pill.x, pill.y, pill.w, pill.h, lean.toFixed(3), shadowK].join("|") : "";
+      const glKey = still ? [w, h, glScale, pill.x, pill.y, pill.w, pill.h, lean.toFixed(3), shadowK, dark].join("|") : "";
       if (!still || glKey !== lastGlKey) {
         gl.clearColor(0, 0, 0, 0);
         gl.clear(gl.COLOR_BUFFER_BIT);
@@ -710,7 +723,7 @@ void main(){
         hx.fillStyle = "rgba(0,0,0,0.15)";
         for (const p of [gloveP, cuffP]) hx.fill(p);
         hx.restore();
-        hx.fillStyle = "#ffffff";
+        hx.fillStyle = handFill;
         for (const p of [cuffP, gloveP]) hx.fill(p);
         if (coat.some((c) => c > 0.01)) {
           const skinHi = cssRgb(mixRgb(goo, shine, 0.33)), skinMid = cssRgb(mixRgb(goo, shine, 0.06)), skinLo = cssRgb(goo);
@@ -738,7 +751,7 @@ void main(){
           }
           hx.restore();
         }
-        hx.strokeStyle = "#0b0b0b";
+        hx.strokeStyle = handLine;
         hx.lineJoin = "round";
         for (const [p, lw] of stroke) { hx.lineWidth = lw; hx.stroke(p); }
         hx.restore();
